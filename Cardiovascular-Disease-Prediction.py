@@ -20,25 +20,22 @@ a = ap.parse_args()
 FIG = os.path.join(a.out, "figures"); os.makedirs(FIG, exist_ok=True)
 sns.set_theme(style="whitegrid")
 
-# ---------------- 1. LOAD & CLEAN ----------------
 df = pd.read_csv(a.data, sep=";").drop(columns="id")
 n0 = len(df)
 df = df.drop_duplicates()
-df["age"] = (df["age"] / 365.25).round(1)                       # days -> years
+df["age"] = (df["age"] / 365.25).round(1)                       
 df = df[(df.ap_hi.between(70, 250)) & (df.ap_lo.between(40, 200)) & (df.ap_hi > df.ap_lo)]
 df = df[df.height.between(130, 210) & df.weight.between(35, 180)]
 print(f"Cleaning: {n0} -> {len(df)} rows ({n0-len(df)} removed)")
 
-# ---------------- 2. FEATURE ENGINEERING / ENCODING ----------------
 df["bmi"] = df.weight / (df.height / 100) ** 2
 df["pulse_pressure"] = df.ap_hi - df.ap_lo
-df["gender"] = (df.gender == 2).astype(int)                      # 1=male, 0=female
+df["gender"] = (df.gender == 2).astype(int)                     
 df = df[df.bmi.between(12, 60)]
-# cholesterol & gluc are ordinal (1<2<3): kept ordinal, so no one-hot needed
+
 X, y = df.drop(columns="cardio"), df["cardio"]
 print("Final shape:", X.shape, "| class balance:", y.value_counts(normalize=True).round(3).to_dict())
 
-# ---------------- 3. EDA ----------------
 fig, ax = plt.subplots(2, 3, figsize=(16, 9))
 sns.countplot(x=y, ax=ax[0, 0]).set(title="Target distribution (0=No CVD, 1=CVD)")
 for i, c in enumerate(["age", "bmi", "ap_hi"]):
@@ -53,12 +50,9 @@ plt.figure(figsize=(10, 8))
 sns.heatmap(df.corr(), annot=True, fmt=".2f", cmap="coolwarm", center=0)
 plt.title("Correlation matrix"); plt.tight_layout(); plt.savefig(f"{FIG}/02_correlation.png", dpi=130); plt.close()
 
-# ---------------- 4. SPLIT ----------------
 Xtr, Xte, ytr, yte = train_test_split(X, y, test_size=0.2, stratify=y, random_state=SEED)
 skf = StratifiedKFold(5, shuffle=True, random_state=SEED)
 
-# ---------------- 5. MODELS + TUNING ----------------
-# Scaling is inside the pipeline -> no data leakage in CV.
 specs = {
  "Decision Tree": (Pipeline([("clf", DecisionTreeClassifier(random_state=SEED))]),
     {"clf_max_depth": [4, 6, 8, 10], "clfmin_samples_leaf": [20, 50, 100], "clf_criterion": ["gini", "entropy"]}),
@@ -91,7 +85,6 @@ res = pd.DataFrame(rows).set_index("Model"); cvdf = pd.DataFrame(cvrows).set_ind
 res.round(4).to_csv(os.path.join(a.out, "results_test.csv")); cvdf.to_csv(os.path.join(a.out, "results_cv.csv"))
 print("\nTEST RESULTS\n", res.drop(columns="Best params").round(4)); print("\n5-FOLD CV\n", cvdf)
 
-# ---------------- 6. PLOTS ----------------
 fig, ax = plt.subplots(1, 4, figsize=(18, 4))
 for k, (n, cm) in zip(ax, cms.items()):
     sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", cbar=False, ax=k,
@@ -108,7 +101,6 @@ res[["Accuracy", "Precision", "Recall", "F1-Score", "ROC-AUC"]].plot.bar(figsize
 plt.title("Model comparison (hold-out test set)"); plt.legend(loc="lower right", ncol=5)
 plt.tight_layout(); plt.savefig(f"{FIG}/05_model_comparison.png", dpi=130); plt.close()
 
-# ---------------- 7. FEATURE IMPORTANCE ----------------
 dt = best["Decision Tree"].named_steps["clf"]
 imp_dt = pd.Series(dt.feature_importances_, X.columns).sort_values()
 imp = {"Decision Tree (Gini)": imp_dt}
@@ -126,7 +118,6 @@ plt.figure(figsize=(22, 9)); plot_tree(DecisionTreeClassifier(max_depth=3, min_s
     feature_names=X.columns, class_names=["No CVD", "CVD"], filled=True, fontsize=8)
 plt.title("Decision tree (depth 3, for interpretability)"); plt.savefig(f"{FIG}/07_tree.png", dpi=110, bbox_inches="tight"); plt.close()
 
-# ---------------- 8. SAVE BEST MODEL + DEMO ----------------
 import joblib
 champ = res["F1-Score"].idxmax(); joblib.dump({"model": best[champ], "features": list(X.columns)},
                                               os.path.join(a.out, "best_model.joblib"))
