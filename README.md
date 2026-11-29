@@ -25,20 +25,3 @@ Selects the highest F1-score model on the test set, runs a sample patient risk p
 
 Code Bug Note
 Important: Before running the script in production, check the hyperparameter grid keys in specs. Several dictionary keys are missing double underscores (__), such as "clf_max_depth" instead of "clf__max_depth", "clfmin_samples_leaf" instead of "clf__min_samples_leaf", "clf_criterion" instead of "clf__criterion", "clf_n_neighbors" instead of "clf__n_neighbors", "clf_hidden_layer_sizes" instead of "clf__hidden_layer_sizes", "clfalpha" instead of "clf__alpha", and "clf_learning_rate_init" instead of "clf__learning_rate_init". In scikit-learn Pipeline + GridSearchCV, step parameters use double underscores (step__param)—fix those keys if GridSearchCV raises an invalid parameter error.
-Project Structure
-
-├── cardio_train.csv          # Input semicolon-separated dataset (default path)
-├── train_cvd.py              # Main training, evaluation, and export script
-├── best_model.joblib         # Saved best model + feature list
-├── summary.json              # Best model name and cleaned row count
-├── results_test.csv          # Hold-out test metrics and best params per model
-├── results_cv.csv            # 5-fold stratified CV mean ± std metrics
-├── feature_importance.csv    # Feature importance scores across models
-└── figures/
-    ├── 01_eda.png
-    ├── 02_correlation.png
-    ├── 03_confusion_matrices.png
-    ├── 04_roc.png
-    ├── 05_model_comparison.png
-    ├── 06_feature_importance.png
-    └── 07_tree.png
